@@ -8,10 +8,9 @@ export async function POST(request: Request) {
   try {
    const formData = await request.formData();
     
-    // THE FIX: Smartly grab the file whether it's named 'document', 'file', 'image', or anything else!
+    // Smartly grab the file
     let file = (formData.get("document") || formData.get("file") || formData.get("image")) as File;
     
-    // Ultimate fallback: just grab the first file it finds in the payload
     if (!file) {
       for (const value of formData.values()) {
         if (typeof value === "object" && "arrayBuffer" in value) {
@@ -25,7 +24,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No document provided" }, { status: 400 });
     }
 
-    // Convert the uploaded image into a Base64 buffer for Gemini Vision
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const base64Data = buffer.toString("base64");
@@ -33,18 +31,33 @@ export async function POST(request: Request) {
 
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
 
-    // The Master Prompt: Forcing Gemini to return exact JSON
-    const prompt = `You are an expert OCR and Document parsing AI. 
-    Extract the details from this official ID card image.
-    Return ONLY a raw JSON object (no markdown, no backticks) with these exact keys:
-    {
-      "name": "The full name of the person",
-      "age": Calculate the age from the Year of Birth (YOB) or DOB,
-      "gender": "Male", "Female", or "Transgender",
-      "aadhar": "The 12-digit Aadhar number formatted as XXXX-XXXX-XXXX"
-    }
-    If you cannot read a value clearly, make your best guess based on the context.`;
+    // The Master Prompt
+    const prompt = `
+You are a STRICT government document verification AI. 
 
+STEP 1: Check the image. Is it a REAL, official document containing text and ID features (like an Aadhar Card, PAN Card, Ration Card, or Voter ID)?
+If the image is a logo, a bridge, a cartoon, a selfie, a hand, scenery, or any random object, YOU MUST REJECT IT.
+
+If it is NOT a real document, respond with ONLY this JSON:
+{
+  "success": false,
+  "isValidDocument": false,
+  "errorMessage": "अमान्य दस्तावेज़। कृपया आधार कार्ड या राशन कार्ड की वास्तविक फोटो अपलोड करें। (Invalid Document. Please upload a real ID.)"
+}
+
+STEP 2: If and ONLY IF it is a real document, extract the details and respond with ONLY this JSON:
+{
+  "success": true,
+  "isValidDocument": true,
+  "profile": {
+    "name": "Extracted Name",
+    "age": 25,
+    "gender": "Male/Female"
+  }
+}
+
+CRITICAL: Return ONLY raw, valid JSON. Do not include markdown formatting like \`\`\`json.
+`;
     const result = await model.generateContent([
       prompt,
       {
@@ -59,20 +72,29 @@ export async function POST(request: Request) {
     const rawText = result.response.text().replace(/```json/g, "").replace(/```/g, "").trim();
     const parsedData = JSON.parse(rawText);
 
-    // Matches your exact return structure from the screenshot!
+    // THE FIX: Stop the code immediately if the AI rejected the image!
+    if (parsedData.isValidDocument === false || parsedData.success === false) {
+      return NextResponse.json({
+        success: false,
+        isValidDocument: false,
+        errorMessage: parsedData.errorMessage || "अमान्य दस्तावेज़। (Invalid Document)"
+      });
+    }
+
+    // THE FIX: Use the actual data from the AI, no more 35-year-old bridges!
     return NextResponse.json({
       success: true,
+      isValidDocument: true,
       profile: {
-        name: parsedData.name || "Aadhar Beneficiary", // Dynamic name extraction!
-        aadhar: parsedData.aadhar || "XXXX-XXXX-8992", // Dynamic Aadhar extraction!
-        age: parsedData.age || 35,                     // Fallback age if not found
-        gender: parsedData.gender !== "Unknown" ? parsedData.gender : "Male",
+        name: parsedData.profile?.name || "Unknown Name", 
+        aadhar: parsedData.profile?.aadhar || "XXXX-XXXX-XXXX", 
+        age: parsedData.profile?.age || 0,                     
+        gender: parsedData.profile?.gender || "Unknown",
       },
-      rawText: rawText // We keep this just in case we need it for debugging!
+      rawText: rawText
     });
 
   } catch (error: any) {
-    // Keeping your exact error log so it matches your console!
     console.error("Textract Error:", error);
     return NextResponse.json({ error: `OCR Error: ${error.message}` }, { status: 500 });
   }
