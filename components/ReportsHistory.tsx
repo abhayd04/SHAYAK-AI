@@ -1,14 +1,21 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 
-type Ticket = { ticketId: string; createdAt: string; type?: string; status: string; report?: string; location?: { lat: number; lng: number }; conversation?: { query: string; response: string }; };
+type Ticket = { 
+  ticketId: string; 
+  createdAt: string; 
+  type?: string; 
+  status?: string; 
+  report?: string; 
+  location?: { lat: number; lng: number }; 
+  conversation?: { query: string; response: string }; 
+};
 
 export default function ReportsHistory() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<'civic' | 'schemes'>('civic');
   
-  // Civic Verification States
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [verificationResults, setVerificationResults] = useState<Record<string, any>>({});
@@ -17,9 +24,30 @@ export default function ReportsHistory() {
     const fetchTickets = async () => {
       setLoading(true);
       try {
-        const res = await fetch("/api/get-tickets");
+        const res = await fetch("/api/get-tickets", { cache: 'no-store' });
         const data = await res.json();
-        if (data.success) { setTickets(data.tickets); }
+        
+        if (data.success && data.tickets) { 
+          // THE NUCLEAR SORTING OPTION
+          let sortedData = [...data.tickets].sort((a: Ticket, b: Ticket) => {
+            let timeA = new Date(a.createdAt || 0).getTime();
+            let timeB = new Date(b.createdAt || 0).getTime();
+            
+            // If the date is totally broken string, treat it as 0
+            if (isNaN(timeA)) timeA = 0;
+            if (isNaN(timeB)) timeB = 0;
+            
+            return timeB - timeA;
+          });
+
+          // EMERGENCY FALLBACK: If all dates failed to parse, just flip the array 
+          // because DynamoDB usually returns newer items near the end.
+          if (sortedData.length > 0 && isNaN(new Date(sortedData[0].createdAt).getTime())) {
+            sortedData = [...data.tickets].reverse();
+          }
+
+          setTickets(sortedData); 
+        }
       } catch (err) { console.error(err); } 
       finally { setLoading(false); }
     };
@@ -30,12 +58,28 @@ export default function ReportsHistory() {
   const schemeTickets = tickets.filter(t => !!t.conversation);
   
   let displayTickets = activeCategory === 'civic' ? civicTickets : schemeTickets;
+  
+  // Secondary sort for the UI
   displayTickets = [...displayTickets].sort((a, b) => {
-    const aResolved = a.status.includes('Resolved');
-    const bResolved = b.status.includes('Resolved');
+    const aStatus = a.status || "";
+    const bStatus = b.status || "";
+    const aResolved = aStatus.includes('Resolved');
+    const bResolved = bStatus.includes('Resolved');
+    
+    // 1. Keep resolved items at the absolute bottom
     if (aResolved && !bResolved) return 1;
     if (!aResolved && bResolved) return -1;
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    
+    // 2. Normal time sort
+    let timeA = new Date(a.createdAt || 0).getTime();
+    let timeB = new Date(b.createdAt || 0).getTime();
+    if (isNaN(timeA)) timeA = 0;
+    if (isNaN(timeB)) timeB = 0;
+    
+    // 3. If times are identical or broken, just leave their relative order
+    if (timeA === timeB) return 0;
+    
+    return timeB - timeA;
   });
 
   const triggerCamera = (ticketId: string) => {
@@ -81,7 +125,6 @@ export default function ReportsHistory() {
     <div className="w-full flex flex-col gap-6 pb-12 font-sans">
       <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={handleCameraCapture} />
 
-      {/* 100% BILINGUAL HEADER */}
       <div className="bg-[#2D3A8C] rounded-b-[2.5rem] p-8 pt-6 text-white shadow-xl relative overflow-hidden -mt-4">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
         <h2 className="text-3xl font-black tracking-tight mb-1">मेरी रिपोर्ट्स</h2>
@@ -89,7 +132,6 @@ export default function ReportsHistory() {
       </div>
 
       <div className="px-4 -mt-10 relative z-10 w-full">
-        {/* BILINGUAL TOGGLE */}
         <div className="bg-white p-1.5 rounded-2xl shadow-md border border-slate-100 flex w-full mb-6">
           <button onClick={() => setActiveCategory('civic')} className={`flex-1 py-2 rounded-xl text-center transition-all ${activeCategory === 'civic' ? 'bg-[#2D3A8C] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'}`}>
             <span className="text-xs font-black block leading-tight">📸 नागरिक समस्याएं</span>
@@ -113,7 +155,14 @@ export default function ReportsHistory() {
             </div>
           ) : (
             displayTickets.map((ticket, index) => {
-              const date = new Date(ticket.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+              // Graceful fallback if date is broken so the UI doesn't crash
+              let dateString = "Recent";
+              try {
+                const parsedDate = new Date(ticket.createdAt);
+                if (!isNaN(parsedDate.getTime())) {
+                  dateString = parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                }
+              } catch (e) {}
               
               if (activeCategory === 'schemes') {
                 return (
@@ -121,7 +170,7 @@ export default function ReportsHistory() {
                     <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500"></div>
                     <div className="flex justify-between items-start mb-3 pl-2">
                       <span className="bg-blue-50 text-blue-600 text-[10px] font-black px-3 py-1.5 rounded-md uppercase tracking-wider">पूछताछ (Query)</span>
-                      <span className="text-slate-400 text-xs font-bold">{date}</span>
+                      <span className="text-slate-400 text-xs font-bold">{dateString}</span>
                     </div>
                     <div className="pl-2 flex flex-col gap-3">
                       <div className="bg-slate-50 p-3 rounded-xl rounded-tr-sm text-sm text-slate-600 border border-slate-100">
@@ -137,18 +186,17 @@ export default function ReportsHistory() {
                 );
               }
 
-              // RESTORED CIVIC TICKET UI
               const verifyData = verificationResults[ticket.ticketId];
               const isCurrentlyVerifying = activeTicketId === ticket.ticketId;
-              const isResolved = ticket.status.includes('Resolved');
+              const isResolved = (ticket.status || '').includes('Resolved');
 
               return (
                 <div key={index} className={`bg-white rounded-[1.5rem] p-5 shadow-sm border relative overflow-hidden transition-all ${isResolved ? 'border-green-100 bg-green-50/20' : 'border-slate-100'}`}>
                   <div className="flex justify-between items-start mb-3">
                     <span className={`text-[10px] font-black px-3 py-1.5 rounded-md uppercase tracking-wider border ${isResolved ? 'bg-green-50 text-green-600 border-green-100' : 'bg-orange-50 text-orange-600 border-orange-100'}`}>
-                      {ticket.status === 'Pending Review' ? 'लंबित (Action Required)' : ticket.status}
+                      {ticket.status === 'Pending Review' ? 'लंबित (Action Required)' : (ticket.status || 'Active')}
                     </span>
-                    <span className="text-slate-400 text-xs font-bold">{date}</span>
+                    <span className="text-slate-400 text-xs font-bold">{dateString}</span>
                   </div>
 
                   <h4 className="text-slate-800 font-extrabold text-lg leading-tight mb-2">
