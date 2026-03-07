@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import RpaEngine from "./RpaEngine";
 
-type Scheme = { titleHi: string; titleEn: string; benefitHi: string; color: 'green' | 'red' | 'blue'; voiceDetails: string; detailsHi?: string; };
+type Scheme = { titleHi: string; titleEn: string; benefitHi: string; color: 'green' | 'red' | 'blue'; voiceDetails: string; detailsHi?: string;youtubeLink?: string; };
 
 export default function SarthiChat({ profile }: { profile: any }) {
   const [step, setStep] = useState<'idle' | 'listening' | 'review' | 'typing'>('idle');
@@ -37,23 +37,58 @@ export default function SarthiChat({ profile }: { profile: any }) {
   const cancelRecording = () => { setStep('idle'); setTranscript(""); recognitionRef.current?.stop(); };
   const handleSend = () => { if (!transcript.trim()) return; setStep('idle'); fetchSchemes(transcript); };
 
-  const fetchSchemes = async (voiceQuery: string) => {
+ const fetchSchemes = async (voiceQuery: string) => {
     setIsProcessing(true);
+    setErrorMessage(null);
     try {
-      const res = await fetch("/api/get-schemes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile, voiceQuery }) });
+      const res = await fetch("/api/get-schemes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile, voiceQuery })
+      });
       const data = await res.json();
-      if (data.success && data.schemes) {
+      
+      if (data.success && data.schemes && data.schemes.length > 0) {
         setSchemes(data.schemes);
+        
         try {
           const schemeNames = data.schemes.map((s: Scheme) => s.titleHi).join(", ");
           await fetch("/api/save-ticket", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "scheme", query: voiceQuery, response: `नमस्ते! आपके प्रोफाइल के अनुसार ये योजनाएं आपके लिए सबसे बेहतर हैं: ${schemeNames}` })
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "scheme",
+              query: voiceQuery,
+              response: `Sahayak AI Response: ${schemeNames}`
+            })
           });
-        } catch (dbErr) { console.error(dbErr); }
-        playAudio("Namaste! Aapki jankari ke anusaar, aap in yojanaon ke paatra hain.");
-      } else { setErrorMessage("योजनाएं नहीं मिलीं (Could not find schemes)"); }
-    } catch (err) { setErrorMessage("सिस्टम त्रुटि (System Error)"); } finally { setIsProcessing(false); }
+        } catch (dbErr) {
+          console.error("Failed to save DB ticket:", dbErr);
+        }
+
+        // THE FIX: BULLETPROOF AUDIO INTRO LOGIC
+        // Check both English and Hindi titles just to be safe
+        const titleEn = data.schemes[0].titleEn.toLowerCase();
+        const titleHi = data.schemes[0].titleHi.toLowerCase();
+        const isGuide = titleEn.includes("guide") || titleHi.includes("ज्ञान") || titleHi.includes("सहायक");
+        
+        if (isGuide) {
+          // Plays when they ask a general/educational question
+          playAudio("Namaste! Aapke sawal ka jawab yahan hai. Dhyan se sune."); 
+        } else {
+          // Plays ONLY when they get actual schemes
+          playAudio("Namaste! Aapki jankari ke anusaar, aap in yojanaon ke paatra hain."); 
+        }
+
+      } else {
+        setErrorMessage("जानकारी नहीं मिली (Could not find information)");
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMessage("सिस्टम त्रुटि (System error)");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const playAudio = async (text: string, titleEn?: string) => {
@@ -73,6 +108,17 @@ export default function SarthiChat({ profile }: { profile: any }) {
 
           {step === 'idle' && !isProcessing && (
             <>
+            {/* USER GUIDE TEXT */}
+          <div className="text-center mb-3 animate-pulse">
+            <p className="text-blue-800 font-bold text-sm bg-blue-50 inline-block px-4 py-1.5 rounded-full border border-blue-100 shadow-sm">
+              यहाँ अपना सवाल बोलकर पूछें 👇
+            </p>
+            <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mt-1">
+              Tap the mic to ask your question
+            </p>
+          </div>
+          
+          {/* YOUR EXISTING MIC BUTTON GOES HERE */}
               <button onClick={startListening} className="w-20 h-20 rounded-full flex items-center justify-center text-3xl bg-[#2D3A8C] text-white shadow-lg hover:scale-105 transition-all">🎙️</button>
               <p className="text-slate-700 text-sm font-black mt-4">बोलने के लिए माइक दबाएं</p>
               <p className="text-slate-400 text-[10px] font-bold uppercase mt-1">Tap mic to start speaking</p>
@@ -118,6 +164,7 @@ export default function SarthiChat({ profile }: { profile: any }) {
 
           {schemes.map((scheme, idx) => {
             const isGreen = scheme.color === 'green' || idx % 2 === 0; 
+            const isSpeaking = activeAudio === scheme.titleEn;
             const isExpanded = expandedScheme === idx;
             return (
               <div key={idx} className={`bg-white rounded-2xl p-4 shadow-sm border transition-all duration-300 ${isGreen ? 'border-[#00B050]/20' : 'border-[#FF3B30]/20'} ${isExpanded ? 'shadow-md' : ''}`}>
@@ -141,10 +188,25 @@ export default function SarthiChat({ profile }: { profile: any }) {
                 )}
                 {isExpanded && scheme.detailsHi && <div className="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 leading-relaxed font-medium">{scheme.detailsHi}</div>}
                 <div className="flex gap-2 pt-2">
-                  <button onClick={() => playAudio(scheme.voiceDetails, scheme.titleEn)} className="h-11 w-11 rounded-xl flex items-center justify-center text-lg bg-slate-50 border border-slate-200">🔊</button>
-                  <button onClick={() => setActiveRpaScheme(scheme.titleEn)} className={`flex-1 text-white font-extrabold rounded-xl flex items-center justify-center gap-2 shadow-sm text-sm ${isGreen ? 'bg-[#00B050]' : 'bg-[#FF3B30]'}`}>
-                    आवेदन करें (Apply) ➔
+                  <button onClick={() => playAudio(scheme.voiceDetails, scheme.titleEn)} className={`h-11 w-11 rounded-xl flex items-center justify-center text-lg transition-all border ${isSpeaking ? 'bg-blue-100 border-blue-300 text-blue-600 animate-pulse' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                    🔊
                   </button>
+                  
+                  {/* THE FIX: SMART BUTTON RENDERING */}
+                  {(scheme.titleEn.toLowerCase().includes("guide") || scheme.youtubeLink) ? (
+                    <a 
+                      href={scheme.youtubeLink || `https://www.youtube.com/results?search_query=${encodeURIComponent(scheme.titleHi)}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="flex-1 text-white font-extrabold rounded-xl flex items-center justify-center gap-2 shadow-sm text-sm bg-[#FF0000] hover:bg-red-700 transition-colors"
+                    >
+                      ▶️ वीडियो देखें (Watch Video)
+                    </a>
+                  ) : (
+                    <button onClick={() => setActiveRpaScheme(scheme.titleEn)} className={`flex-1 text-white font-extrabold rounded-xl flex items-center justify-center gap-2 shadow-sm text-sm ${isGreen ? 'bg-[#00B050]' : 'bg-[#FF3B30]'}`}>
+                      आवेदन करें (Apply) <span className="text-lg leading-none">➔</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );

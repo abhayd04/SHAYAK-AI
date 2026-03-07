@@ -31,7 +31,17 @@ export default function DocuScanner({ onProfileScanned }: { onProfileScanned: (d
   return (
     <div className="w-full bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 flex flex-col items-center justify-center min-h-[140px] transition-all relative overflow-hidden">
       <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={handleScan} />
-      
+      {/* USER GUIDE TEXT */}
+        <div className="text-center mb-6">
+          <p className="text-green-800 font-bold text-sm bg-green-50 inline-block px-4 py-1.5 rounded-full border border-green-100 shadow-sm">
+            योजनाओं की जांच के लिए अपने दस्तावेज़ यहाँ अपलोड करें 👇
+          </p>
+          <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mt-1">
+            Upload documents to check eligibility
+          </p>
+        </div>
+        
+        {/* YOUR EXISTING UPLOAD BUTTON/DROPZONE GOES HERE */}
       {!profile && !isScanning && (
         <button onClick={() => fileInputRef.current?.click()} className="flex flex-col items-center gap-3 w-full hover:opacity-80 transition-opacity">
           <span className="text-4xl grayscale opacity-50">📄</span>

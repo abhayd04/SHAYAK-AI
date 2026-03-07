@@ -165,7 +165,19 @@ export default function GramDrishti() {
       <div className="w-full px-4 relative z-10 flex flex-col items-center">
         <div className="bg-white rounded-[2.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.08)] p-8 w-full flex flex-col items-center border border-slate-100">
           <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={captureImageAndLocation} />
+          {/* USER GUIDE TEXT */}
+          {!imagePreview && (
+            <div className="text-center mb-6">
+              <p className="text-indigo-800 font-bold text-sm bg-indigo-50 inline-block px-4 py-1.5 rounded-full border border-indigo-100 shadow-sm">
+                टूटी सड़क या कचरे की फोटो यहाँ से खींचें 👇
+              </p>
+              <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mt-1">
+                Tap below to photograph a hazard
+              </p>
+            </div>
+          )}
 
+          {/* YOUR EXISTING SCANNER BUTTON */}
           <div 
             onClick={() => !isProcessing && fileInputRef.current?.click()}
             className={`relative w-48 h-48 rounded-full flex flex-col items-center justify-center cursor-pointer transition-all duration-500 shadow-xl active:scale-95 group ${
