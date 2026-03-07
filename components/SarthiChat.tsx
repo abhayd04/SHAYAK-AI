@@ -118,7 +118,7 @@ export default function SarthiChat({ profile }: { profile: any }) {
             </p>
           </div>
           
-          {/* YOUR EXISTING MIC BUTTON GOES HERE */}
+          {/* MIC BUTTON GOES HERE */}
               <button onClick={startListening} className="w-20 h-20 rounded-full flex items-center justify-center text-3xl bg-[#2D3A8C] text-white shadow-lg hover:scale-105 transition-all">🎙️</button>
               <p className="text-slate-700 text-sm font-black mt-4">बोलने के लिए माइक दबाएं</p>
               <p className="text-slate-400 text-[10px] font-bold uppercase mt-1">Tap mic to start speaking</p>

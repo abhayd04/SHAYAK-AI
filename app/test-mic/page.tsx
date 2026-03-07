@@ -49,7 +49,7 @@ const testBedrockBrain = async () => {
         body: JSON.stringify({
           age: 40,
           gender: "Male",
-          voiceInput: text // The transcribed text from your mic!
+          voiceInput: text // The transcribed text from mic!
         }),
       });
       const data = await res.json();

@@ -1,9 +1,8 @@
 import boto3
 
-# Initialize the Textract client in Mumbai region
+# Initialize the Textract client
 textract_client = boto3.client('textract', region_name='us-east-1')
 
-# Make sure this matches the image file you dropped into VS Code
 file_name = 'sample_id.jpg' 
 
 try:

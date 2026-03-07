@@ -17,8 +17,7 @@ export async function POST(request: Request) {
         generationConfig: { responseMimeType: "application/json" }
     });
 
-    // THE FIX: An expanded, highly specific prompt to force an empathetic, detailed response.
-    // THE FIX: Forcing the AI to write a long, 3-part detailed paragraph instead of a summary.
+    //  An expanded, highly specific prompt to force an empathetic, detailed response.
     const prompt = `You are a highly observant and empathetic civic assistant for rural India. Analyze this civic hazard image in deep detail. 
     You MUST return ONLY a JSON object with these exact keys. Do not use markdown backticks:
     {

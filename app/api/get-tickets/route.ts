@@ -13,8 +13,6 @@ const docClient = DynamoDBDocumentClient.from(client);
 
 export async function GET() {
   try {
-    // For the hackathon demo, we will scan the table to get the latest tickets.
-    // In production, you would use a QueryCommand with the user's specific ID.
     const command = new ScanCommand({
       TableName: "SahayakTickets",
     });

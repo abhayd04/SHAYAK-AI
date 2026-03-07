@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Text is required" }, { status: 400 });
     }
 
-    // Using the exact SSML structure from your design document
+    // Using the exact SSML structure from design document
     const command = new SynthesizeSpeechCommand({
       Text: `<speak><prosody rate="slow" volume="loud">${text}</prosody></speak>`,
       OutputFormat: "mp3",

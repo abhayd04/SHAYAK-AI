@@ -21,7 +21,7 @@ export default function DocuScanner({ onProfileScanned }: { onProfileScanned: (d
       const res = await fetch("/api/scan-document", { method: "POST", body: formData });
       const data = await res.json();
       
-      // NEW: Check if the AI rejected the document
+      // Check if the AI rejected the document
       if (data.isValidDocument === false || !data.success) {
         setError(data.errorMessage || data.error || "अमान्य दस्तावेज़। कृपया आधार कार्ड या राशन कार्ड अपलोड करें। (Invalid Document)");
         return; // Stop here!

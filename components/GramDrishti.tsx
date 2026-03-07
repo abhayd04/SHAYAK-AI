@@ -177,7 +177,7 @@ export default function GramDrishti() {
             </div>
           )}
 
-          {/* YOUR EXISTING SCANNER BUTTON */}
+          {/* SCANNER BUTTON */}
           <div 
             onClick={() => !isProcessing && fileInputRef.current?.click()}
             className={`relative w-48 h-48 rounded-full flex flex-col items-center justify-center cursor-pointer transition-all duration-500 shadow-xl active:scale-95 group ${

@@ -4,7 +4,7 @@ import os
 # Initialize the Polly client (ap-south-1 is Mumbai, best for Indian accounts)
 polly_client = boto3.client('polly', region_name='us-east-1')
 
-# The SSML text exactly as outlined in your design.md
+# The SSML text exactly as outlined in design.md
 ssml_text = """
 <speak>
     <prosody rate="slow" volume="loud">

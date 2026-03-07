@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 
-// Initialize Gemini using your existing API key
+// Initialize Gemini using existing API key
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 export async function POST(request: Request) {
@@ -72,7 +72,7 @@ CRITICAL: Return ONLY raw, valid JSON. Do not include markdown formatting like \
     const rawText = result.response.text().replace(/```json/g, "").replace(/```/g, "").trim();
     const parsedData = JSON.parse(rawText);
 
-    // THE FIX: Stop the code immediately if the AI rejected the image!
+    // Stop the code immediately if the AI rejected the image!
     if (parsedData.isValidDocument === false || parsedData.success === false) {
       return NextResponse.json({
         success: false,
@@ -81,7 +81,7 @@ CRITICAL: Return ONLY raw, valid JSON. Do not include markdown formatting like \
       });
     }
 
-    // THE FIX: Use the actual data from the AI, no more 35-year-old bridges!
+    // Use the actual data from the AI
     return NextResponse.json({
       success: true,
       isValidDocument: true,

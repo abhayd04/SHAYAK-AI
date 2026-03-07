@@ -36,7 +36,6 @@ try:
         time.sleep(5)
 
     # 4. Fetch and print the results
-    # 4. Fetch and print the results
     if job_status == 'COMPLETED':
         transcript_uri = status['TranscriptionJob']['Transcript']['TranscriptFileUri']
         

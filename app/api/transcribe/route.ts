@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       Media: { MediaFileUri: s3Uri },
     }));
 
-    // 3. Poll for the result (Hackathon shortcut for short audio clips)
+    // 3. Poll for the result
     let isComplete = false;
     let transcriptUrl = "";
 
